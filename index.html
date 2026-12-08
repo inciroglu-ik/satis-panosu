@@ -277,6 +277,30 @@ td.name{font-weight:600;color:var(--ink)}
 .dg-cell.dg-kesin span{background:rgba(12,163,12,.16);color:var(--ok)}
 .karne-legend{display:flex;gap:16px;flex-wrap:wrap;margin:8px 0 14px;font-size:11.5px;color:var(--ink-2)}
 .karne-legend>span{display:inline-flex;align-items:center;gap:6px}
+/* Marka bazında teslim durumu (08.12.2026) */
+.td-ust{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;margin-bottom:12px}
+.td-ust>div{flex:1 1 420px;min-width:0}
+.td-ust .btn{flex:0 0 auto}
+.td-kart .tablewrap{max-height:none}
+.td-tablo{width:100%;border-collapse:collapse;font-size:12.5px;min-width:640px}
+.td-tablo th,.td-tablo td{padding:7px 8px;border-bottom:1px solid var(--grid);text-align:center}
+.td-tablo thead th{background:var(--surface-2);color:var(--ink-2);font-size:10.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase}
+.td-tablo thead th.td-ay{font-family:var(--kk-serif,inherit);font-size:13.5px;letter-spacing:0;text-transform:none;color:var(--brand);font-weight:700}
+.td-tablo .td-mk{text-align:left;font-weight:600;color:var(--ink);white-space:nowrap}
+.td-tablo td.td-h{min-width:118px}
+.td-rozet{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-weight:700;font-size:12px}
+.td-rozet::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
+.td-h small{display:block;margin-top:3px;font-size:10.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.td-tam .td-rozet{background:rgba(31,143,85,.13);color:var(--ok)}
+.td-kismi .td-rozet{background:rgba(201,138,27,.15);color:var(--warn)}
+.td-yok .td-rozet{background:rgba(204,68,68,.13);color:var(--bad)}
+.td-bos .td-rozet{background:transparent;color:var(--muted)}
+.td-bos .td-rozet::before{display:none}
+.td-tablo tfoot td{background:var(--surface-2);font-size:12px;color:var(--ink-2);border-bottom:0}
+.td-tablo tfoot td b{color:var(--ink);font-size:13px}
+.td-nokta{display:inline-block;width:9px;height:9px;border-radius:50%}
+.td-nokta.td-tam{background:var(--ok)}.td-nokta.td-kismi{background:var(--warn)}.td-nokta.td-yok{background:var(--bad)}
+@media (prefers-color-scheme:dark){.td-tablo thead th.td-ay{color:var(--ink)}}
 
 /* tooltip */
 #tt{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:11.5px;padding:7px 10px;
@@ -2112,8 +2136,14 @@ function karneById(id){return (WORK.karneler||[]).find(x=>x.id===id)||null;}
 function karneSaveLocal(){ /* (güvenlik) tarayıcıda saklanmaz */ }
 function tebligById(id){return (WORK.tebligler||[]).find(x=>x.id===id)||null;}
 function tebligSaveLocal(){ /* (güvenlik) tarayıcıda saklanmaz */ }
+/* Aynı marka farklı yazımla kayıtlı olabilir (08.12.2026): müdür hesabı "BPS" yazar, Copilot (DIM.markalar) "Bmw Ps" —
+   ikisi de BORUSAN-NEXT. Önce birebir yazım aranır (müdür ekranı), yoksa yazım farkına dayanıklı eşleşme (admin ekranları:
+   BORUSAN-NEXT karneleri "Karne Hazırlanma Durumu"nda hiç girilmemiş görünüyordu). */
+function markaAyni(a,b){return a===b||markaAd(a)===markaAd(b)||markaNorm(a)===markaNorm(b);}
 function tebligBul(yil,ay,marka,danisman){
-  return (WORK.tebligler||[]).find(t=>t.yil===yil&&t.ay===ay&&t.marka===marka&&t.danisman===danisman)||null;
+  var L=WORK.tebligler||[];
+  return L.find(t=>t.yil===yil&&t.ay===ay&&t.marka===marka&&t.danisman===danisman)
+    ||L.find(t=>t.yil===yil&&t.ay===ay&&t.danisman===danisman&&markaAyni(t.marka,marka))||null;
 }
 /* "FİLO" artık factsFromHedefFiili'de gerçek, bağımsız bir marka olarak
    üretiliyor (Citroen/Peugeot/Bmw ile aynı şekle sahip) — bu yüzden roster/
@@ -2359,7 +2389,9 @@ function karneSubeOrt(marka,yil,ay,haric){
   return Math.round((vals.reduce((s,v)=>s+v,0)/vals.length)*10)/10;
 }
 function karneBul(yil,ay,marka,danisman){
-  return (WORK.karneler||[]).find(k=>k.yil===yil&&k.ay===ay&&k.marka===marka&&k.danisman===danisman)||null;
+  var L=WORK.karneler||[];
+  return L.find(k=>k.yil===yil&&k.ay===ay&&k.marka===marka&&k.danisman===danisman)
+    ||L.find(k=>k.yil===yil&&k.ay===ay&&k.danisman===danisman&&markaAyni(k.marka,marka))||null;
 }
 function karneOranHesap(hedef,gerceklesen){
   if(hedef==null||hedef===''||+hedef===0||gerceklesen==null||gerceklesen==='')return null;
@@ -3068,7 +3100,7 @@ function tebligAdminListe(){
   var yilOpts='<option value="">Tüm Yıllar</option>'+yilList.map(y=>'<option value="'+y+'"'+((''+tebligAdminFlt.yil)===(''+y)?' selected':'')+'>'+y+'</option>').join('');
   var durumOpts=[['','Tümü'],['taslak','Taslak'],['cikti','Çıktı Alındı'],['ik','İK\'ya Gönderildi'],['edildi','Tebliğ Edildi'],['red','Tebliğ Alınmadı/İtiraz']]
     .map(o=>'<option value="'+o[0]+'"'+(tebligAdminFlt.durum===o[0]?' selected':'')+'>'+o[1]+'</option>').join('');
-  var head='<div class="card"><h3>Hedef Tebliğ Formları</h3><div class="csub">Marka müdürlerinin danışmanlara tebliğ ettiği aylık hedef formlarını görüntüleyin. Çalışanın tebliğ almadığı/itiraz ettiği kayıtlar kırmızı ile işaretlenir.</div>'
+  var head=teslimDurumKarti()+'<div class="card"><h3>Hedef Tebliğ Formları</h3><div class="csub">Marka müdürlerinin danışmanlara tebliğ ettiği aylık hedef formlarını görüntüleyin. Çalışanın tebliğ almadığı/itiraz ettiği kayıtlar kırmızı ile işaretlenir.</div>'
     +'<div class="formrow" style="margin-top:10px">'
     +'<div class="fld"><label>Marka</label><select id="taMarka">'+markaOpts+'</select></div>'
     +'<div class="fld"><label>Ay</label><select id="taAy">'+ayOpts+'</select></div>'
@@ -3076,7 +3108,7 @@ function tebligAdminListe(){
     +'<div class="fld"><label>Durum</label><select id="taDurum">'+durumOpts+'</select></div>'
     +'</div></div>';
   var list=all.filter(function(t){
-    if(tebligAdminFlt.marka&&t.marka!==tebligAdminFlt.marka)return false;
+    if(tebligAdminFlt.marka&&!markaAyni(t.marka,tebligAdminFlt.marka))return false;
     if(tebligAdminFlt.ay&&t.ay!==+tebligAdminFlt.ay)return false;
     if(tebligAdminFlt.yil&&t.yil!==+tebligAdminFlt.yil)return false;
     if(tebligAdminFlt.durum==='taslak'&&t.ciktiTarihi)return false;
@@ -3264,12 +3296,159 @@ function karneDurumMatrisi(){
     +'<div class="tablewrap" style="max-height:420px"><table class="durum-grid"><thead><tr>'+head+'</tr></thead><tbody>'+rows+'</tbody></table></div>'
     +'</div>';
 }
+/* ===== MARKA BAZINDA TESLİM DURUMU (08.12.2026, kullanıcı isteği) =====
+   "Çok markalı yapıda hangi marka hangi ayın hedef tebliğini / karnesini girdi?" Pencere bugünden hesaplanır ve her ay kayar:
+   hedef tebliğ = önceki iki ay + bu ay, karne = iki ay önce (Aralık'ta: Ekim tebliğ + karne, Kasım tebliğ, Aralık tebliğ).
+   Beklenen = markanın tebliğ/karne listesindeki danışmanlar (karneRoster); ay sonundan SONRA işe giren ve çıkışı aydan önce
+   olan (ya da çıkış tarihi bilinmeyen eski) danışman o ay beklenmez. O ay kaydı olan herkes girilmiş sayılır ve beklenene
+   eklenir (liste değişse de kayıt kaybolmaz). Taslak kayıt girilmiş sayılır, ayrıca belirtilir. Marka yazım farkı markaAyni ile. */
+function tdTarih(s){
+  s=String(s||''); var m=s.match(/(\d{1,2})\.(\d{1,2})\.(\d{4})/); if(m)return new Date(+m[3],+m[2]-1,+m[1]);
+  m=s.match(/(\d{4})-(\d{2})-(\d{2})/); if(m)return new Date(+m[1],+m[2]-1,+m[3]); return null;
+}
+function tdPencere(bugun){
+  var b=bugun||new Date(), ay=function(k){var d=new Date(b.getFullYear(),b.getMonth()-k,1);return {yil:d.getFullYear(),ay:d.getMonth()+1};};
+  var m2=ay(2),m1=ay(1),m0=ay(0);
+  return [Object.assign({tur:'teblig'},m2),Object.assign({tur:'karne'},m2),Object.assign({tur:'teblig'},m1),Object.assign({tur:'teblig'},m0)];
+}
+function tdHucre(marka,roster,s){
+  var bas=new Date(s.yil,s.ay-1,1), son=new Date(s.yil,s.ay,0);
+  var beklenen=roster.filter(function(d){
+    var g=tdTarih(danBilgi(d).g); if(g&&g>son)return false;
+    var gd=danGirisDurum(d); if(gd.eski){var c=tdTarih(gd.cikis); if(!c||c<bas)return false;}
+    return true;
+  });
+  var kayit={}, taslak=0, itiraz=0;
+  (s.tur==='karne'?(WORK.karneler||[]):(WORK.tebligler||[])).forEach(function(x){
+    if(+x.yil!==s.yil||+x.ay!==s.ay||!x.danisman||!markaAyni(x.marka,marka)||kayit[x.danisman])return;
+    kayit[x.danisman]=x;
+  });
+  Object.keys(kayit).forEach(function(d){var x=kayit[d];
+    if(s.tur==='karne'?x.durum!=='kesinlesen':!x.ciktiTarihi)taslak++;
+    if(s.tur==='teblig'&&x.redMi)itiraz++;
+  });
+  var tum=new Set(beklenen.concat(Object.keys(kayit)));
+  var girilen=Object.keys(kayit).length, toplam=tum.size;
+  var eksik=beklenen.filter(function(d){return !kayit[d];});
+  var durum=!toplam?'bos':(girilen>=toplam?'tam':(girilen?'kismi':'yok'));
+  return {girilen:girilen,toplam:toplam,eksik:eksik,taslak:taslak,itiraz:itiraz,durum:durum};
+}
+function tdVeri(bugun){
+  var sut=tdPencere(bugun), satirlar=[];
+  DIM.markalar.forEach(function(m){
+    var roster=karneRoster(m), h=sut.map(function(s){return tdHucre(m,roster,s);});
+    if(h.every(function(x){return x.durum==='bos';}))return;
+    satirlar.push({marka:m,ad:markaAd(m),h:h});
+  });
+  var ozet=sut.map(function(s,i){return {tam:satirlar.filter(function(r){return r.h[i].durum==='tam';}).length,
+    say:satirlar.filter(function(r){return r.h[i].durum!=='bos';}).length};});
+  return {sut:sut,satirlar:satirlar,ozet:ozet,tarih:bugun||new Date()};
+}
+var TD_ETIKET={tam:'Tamam',kismi:'Eksik',yok:'Girilmedi',bos:'—'};
+function tdAlt(x){
+  if(x.durum==='bos')return 'beklenen yok';
+  var t=x.girilen+'/'+x.toplam+' danışman';
+  if(x.taslak)t+=' · '+x.taslak+' taslak';
+  return t;
+}
+function teslimDurumKarti(){
+  var V=tdVeri(); if(!V.satirlar.length)return '';
+  var turAd={teblig:'Hedef Tebliğ',karne:'Karne'};
+  var gruplar=[]; V.sut.forEach(function(s){var g=gruplar[gruplar.length-1];
+    if(g&&g.yil===s.yil&&g.ay===s.ay)g.n++; else gruplar.push({yil:s.yil,ay:s.ay,n:1});});
+  var th1='<th rowspan="2" class="td-mk">Marka</th>'+gruplar.map(function(g){return '<th colspan="'+g.n+'" class="td-ay">'+AYLAR[g.ay-1]+' '+g.yil+'</th>';}).join('');
+  var th2=V.sut.map(function(s){return '<th class="td-tur">'+turAd[s.tur]+'</th>';}).join('');
+  var rows=V.satirlar.map(function(r){
+    return '<tr><td class="td-mk">'+esc(r.ad)+'</td>'+r.h.map(function(x,i){
+      var s=V.sut[i];
+      var tip='<b>'+esc(r.ad)+' — '+AYLAR[s.ay-1]+' '+s.yil+' '+turAd[s.tur]+'</b><br>'
+        +(x.durum==='bos'?'Bu ay beklenen danışman yok.':'Girilen: '+x.girilen+' / '+x.toplam+' danışman'
+        +(x.taslak?'<br>'+(s.tur==='karne'?'Kesinleşmemiş (taslak): ':'Çıktısı alınmamış (taslak): ')+x.taslak:'')
+        +(x.itiraz?'<br>Tebliğ alınmadı / itiraz: '+x.itiraz:'')
+        +(x.eksik.length?'<br>Eksik: '+x.eksik.map(esc).join(', '):''));
+      return '<td class="td-h td-'+x.durum+'" data-tip="'+esc(tip)+'"><span class="td-rozet">'+TD_ETIKET[x.durum]+'</span><small>'+esc(tdAlt(x))+'</small></td>';
+    }).join('')+'</tr>';
+  }).join('');
+  var foot='<tr><td class="td-mk">Tamamlayan marka</td>'+V.ozet.map(function(o){return '<td><b>'+o.tam+'</b> / '+o.say+'</td>';}).join('')+'</tr>';
+  return '<div class="card td-kart"><div class="td-ust"><div><h3>Marka Bazında Teslim Durumu</h3>'
+    +'<div class="csub">Hangi marka hangi ayın hedef tebliğini ve karnesini girdi? Hücrede girilen / beklenen danışman sayısı yazar; üzerine gelince eksik danışmanları görürsünüz. Taslak kayıtlar girilmiş sayılır, ayrıca belirtilir.</div></div>'
+    +'<button class="btn gold" id="tdPng" type="button">⭳ Görsel olarak indir</button></div>'
+    +'<div class="tablewrap"><table class="td-tablo"><thead><tr>'+th1+'</tr><tr>'+th2+'</tr></thead><tbody>'+rows+'</tbody><tfoot>'+foot+'</tfoot></table></div>'
+    +'<div class="karne-legend"><span><span class="td-nokta td-tam"></span> Tamam: herkes girildi</span><span><span class="td-nokta td-kismi"></span> Eksik: bir kısmı girildi</span><span><span class="td-nokta td-yok"></span> Girilmedi: hiç kayıt yok</span></div>'
+    +'</div>';
+}
+/* Kurumsal PNG (canvas; dış kaynak yok). Yalnız marka düzeyi bilgi — danışman adı görsele girmez. */
+function tdPngIndir(){
+  var V=tdVeri(); if(!V.satirlar.length){toast('Gösterilecek marka yok.');return;}
+  var yaziHazir=document.fonts&&document.fonts.load?Promise.all(['600 15px Inter','400 13px Inter','700 26px "Source Serif 4"'].map(function(f){return document.fonts.load(f).catch(function(){});})):Promise.resolve();
+  yaziHazir.then(function(){
+    var turAd={teblig:'Hedef Tebliğ',karne:'Karne'}, S=2;
+    var W=1180, x0=40, mkW=260, colW=(W-2*x0-mkW)/V.sut.length, rowH=52, ustH=118, thH=34;
+    var tabloY=ustH+30, H=tabloY+thH*2+rowH*V.satirlar.length+46+96;
+    var cv=document.createElement('canvas'); cv.width=W*S; cv.height=H*S;
+    var c=cv.getContext('2d'); c.scale(S,S);
+    var SANS='Inter, "Segoe UI", Arial, sans-serif', SERIF='"Source Serif 4", Georgia, serif';
+    var rr=function(x,y,w,h,r){c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath();};
+    c.fillStyle='#ffffff'; c.fillRect(0,0,W,H);
+    var g=c.createLinearGradient(0,0,W,ustH); g.addColorStop(0,'#0a182c'); g.addColorStop(.55,'#0e1f37'); g.addColorStop(1,'#1d3d63');
+    c.fillStyle=g; c.fillRect(0,0,W,ustH);
+    c.fillStyle='#b98b37'; c.fillRect(0,ustH,W,4);
+    c.fillStyle='#cfa75a'; c.font='600 12px '+SANS; c.textBaseline='alphabetic';
+    c.fillText('İNCİROĞLU OTOMOTİV  ·  SATIŞ PANOSU',x0,40);
+    c.fillStyle='#ffffff'; c.font='700 27px '+SERIF; c.fillText('Hedef Tebliğ ve Karne Teslim Durumu',x0,76);
+    var t=V.tarih, tStr=('0'+t.getDate()).slice(-2)+'.'+('0'+(t.getMonth()+1)).slice(-2)+'.'+t.getFullYear();
+    c.fillStyle='#b9c5d6'; c.font='400 13px '+SANS; c.fillText('Marka bazında · '+tStr+' itibarıyla · hücrede girilen / beklenen danışman sayısı',x0,100);
+    /* başlık satırları */
+    var gx=x0+mkW, y=tabloY;
+    c.fillStyle='#f4f6f9'; c.fillRect(x0,y,W-2*x0,thH*2);
+    c.fillStyle='#465467'; c.font='600 11px '+SANS; c.textAlign='left'; c.fillText('MARKA',x0+14,y+thH+5);
+    var i=0; while(i<V.sut.length){var s=V.sut[i], n=1; while(i+n<V.sut.length&&V.sut[i+n].yil===s.yil&&V.sut[i+n].ay===s.ay)n++;
+      c.textAlign='center'; c.fillStyle='#132a46'; c.font='700 14px '+SERIF; c.fillText(AYLAR[s.ay-1]+' '+s.yil,gx+i*colW+n*colW/2,y+22);
+      c.strokeStyle='#d5dce5'; c.lineWidth=1; c.beginPath(); c.moveTo(gx+i*colW+8,y+thH-2); c.lineTo(gx+(i+n)*colW-8,y+thH-2); c.stroke();
+      i+=n;}
+    V.sut.forEach(function(s,k){c.fillStyle='#465467'; c.font='600 11px '+SANS; c.textAlign='center'; c.fillText(turAd[s.tur].toLocaleUpperCase('tr-TR'),gx+k*colW+colW/2,y+thH+22);});
+    y+=thH*2;
+    var RENK={tam:['#e3f3ea','#1f7a4a','#1f8f55'],kismi:['#fbf0dc','#8f5f0d','#c98a1b'],yok:['#f9e3e3','#a33333','#cc4444'],bos:['#f1f3f6','#7b8796','#b8c0cb']};
+    V.satirlar.forEach(function(r,ri){
+      if(ri%2){c.fillStyle='#fafbfd'; c.fillRect(x0,y,W-2*x0,rowH);}
+      c.strokeStyle='#e6eaf0'; c.beginPath(); c.moveTo(x0,y+rowH); c.lineTo(W-x0,y+rowH); c.stroke();
+      c.textAlign='left'; c.fillStyle='#13202f'; c.font='600 15px '+SANS; c.fillText(r.ad,x0+14,y+rowH/2+5);
+      r.h.forEach(function(x,k){
+        var cx=gx+k*colW, R=RENK[x.durum], pw=colW-28, px=cx+14, py=y+8, ph=rowH-16;
+        rr(px,py,pw,ph,9); c.fillStyle=R[0]; c.fill();
+        c.beginPath(); c.arc(px+16,py+ph/2,5,0,Math.PI*2); c.fillStyle=R[2]; c.fill();
+        c.textAlign='left'; c.fillStyle=R[1]; c.font='700 13px '+SANS; c.fillText(TD_ETIKET[x.durum],px+29,py+ph/2-2);
+        c.font='400 11px '+SANS; c.fillText(tdAlt(x),px+29,py+ph/2+13);
+      });
+      y+=rowH;
+    });
+    /* özet satırı */
+    c.fillStyle='#f4f6f9'; c.fillRect(x0,y,W-2*x0,40);
+    c.textAlign='left'; c.fillStyle='#132a46'; c.font='700 13px '+SANS; c.fillText('Tamamlayan marka',x0+14,y+25);
+    V.ozet.forEach(function(o,k){c.textAlign='center'; c.fillStyle='#132a46'; c.font='700 14px '+SANS; c.fillText(o.tam+' / '+o.say,gx+k*colW+colW/2,y+25);});
+    y+=40+26;
+    /* lejant + not */
+    var lx=x0; [['tam','Tamam: herkes girildi'],['kismi','Eksik: bir kısmı girildi'],['yok','Girilmedi: hiç kayıt yok']].forEach(function(l){
+      c.beginPath(); c.arc(lx+6,y-4,5,0,Math.PI*2); c.fillStyle=RENK[l[0]][2]; c.fill();
+      c.textAlign='left'; c.fillStyle='#465467'; c.font='500 12px '+SANS; c.fillText(l[1],lx+18,y); lx+=c.measureText(l[1]).width+48;});
+    c.fillStyle='#7b8796'; c.font='400 11px '+SANS;
+    c.fillText('Beklenen: o ay markanın listesinde olan satış danışmanları (ay sonundan sonra işe girenler ve önceden ayrılanlar hariç). Taslak kayıtlar girilmiş sayılır.',x0,y+26);
+    c.fillText('Kaynak: Satış Panosu canlı kayıtları (hedef tebliğ formları ve aylık karneler).',x0,y+44);
+    cv.toBlob(function(b){
+      if(!b){toast('Görsel oluşturulamadı.');return;}
+      var a=document.createElement('a'); a.href=URL.createObjectURL(b);
+      a.download='Teslim-Durumu-'+t.getFullYear()+'-'+('0'+(t.getMonth()+1)).slice(-2)+'-'+('0'+t.getDate()).slice(-2)+'.png';
+      document.body.appendChild(a); a.click(); setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},1500);
+      toast('Görsel indirildi (İndirilenler klasörü).');
+    },'image/png');
+  });
+}
 function karneAdminListe(){
-  var matris=karneDurumMatrisi();
+  var matris=teslimDurumKarti()+karneDurumMatrisi();
   var all=(WORK.karneler||[]).slice();
   var markaOpts='<option value="">Tüm Markalar</option>'+DIM.markalar.map(m=>'<option value="'+esc(m)+'"'+(karneAdminFlt.marka===m?' selected':'')+'>'+esc(markaAd(m))+'</option>').join('');
   var ayOpts='<option value="">Tüm Aylar</option>'+AYLAR.map((a,i)=>'<option value="'+(i+1)+'"'+((''+karneAdminFlt.ay)===(''+(i+1))?' selected':'')+'>'+a+'</option>').join('');
-  var danListe=[...new Set(all.filter(k=>!karneAdminFlt.marka||k.marka===karneAdminFlt.marka).map(k=>k.danisman))].sort((a,b)=>a.localeCompare(b,'tr'));
+  var danListe=[...new Set(all.filter(k=>!karneAdminFlt.marka||markaAyni(k.marka,karneAdminFlt.marka)).map(k=>k.danisman))].sort((a,b)=>a.localeCompare(b,'tr'));
   var danOpts='<option value="">Tüm Danışmanlar</option>'+danListe.map(d=>'<option value="'+esc(d)+'"'+(karneAdminFlt.danisman===d?' selected':'')+'>'+esc(d)+'</option>').join('');
   var durumOpts=[['','Tümü'],['taslak','Taslak'],['kesinlesen','Kesinleşen']]
     .map(o=>'<option value="'+o[0]+'"'+(karneAdminFlt.durum===o[0]?' selected':'')+'>'+o[1]+'</option>').join('');
@@ -3283,7 +3462,7 @@ function karneAdminListe(){
   var hicFiltreYok=!karneAdminFlt.marka&&!karneAdminFlt.ay&&!karneAdminFlt.danisman&&!karneAdminFlt.durum;
   if(hicFiltreYok)return matris+head+'<div class="empty">Listelemek için yukarıdan bir marka, ay, danışman veya durum seçin.</div>';
   var list=all.filter(function(k){
-    if(karneAdminFlt.marka&&k.marka!==karneAdminFlt.marka)return false;
+    if(karneAdminFlt.marka&&!markaAyni(k.marka,karneAdminFlt.marka))return false;
     if(karneAdminFlt.ay&&k.ay!==+karneAdminFlt.ay)return false;
     if(karneAdminFlt.danisman&&k.danisman!==karneAdminFlt.danisman)return false;
     if(karneAdminFlt.durum&&k.durum!==karneAdminFlt.durum)return false;
@@ -3373,7 +3552,7 @@ function perfAdimBilgi(marka){
   var b=new Date(),yil=b.getFullYear(),ay=b.getMonth()+1,o=new Date(yil,ay-2,1),oYil=o.getFullYear(),oAy=o.getMonth()+1;
   var roster=marka?karneRoster(marka):[],n=roster.length;
   var tb=marka?roster.filter(function(d){return !!tebligBul(yil,ay,marka,d);}).length:0;
-  var ks=marka?(WORK.karneler||[]).filter(function(k){return k.marka===marka&&+k.yil===oYil&&+k.ay===oAy;}):[];
+  var ks=marka?(WORK.karneler||[]).filter(function(k){return markaAyni(k.marka,marka)&&+k.yil===oYil&&+k.ay===oAy;}):[];
   var kes=ks.filter(function(k){return k.durum==='kesinlesen';}).length,tas=ks.length-kes;
   return {
     teblig:{durum:AYLAR[ay-1]+' '+yil+' · '+(n?tb+'/'+n+' danışmana tebliğ edildi':'danışmanlara hedef tebliği'),tamam:n>0&&tb>=n},
@@ -3407,7 +3586,7 @@ function karneDashboardHtmlKlasik(opts){
     ? '<div class="fld"><label>Marka</label><input value="'+esc(fixedMarka)+'" disabled></div>'
     : '<div class="fld"><label>Marka</label><select id="kdMarka"><option value="">Tüm Markalar</option>'
       +DIM.markalar.map(m=>'<option value="'+esc(m)+'"'+(karneDashFlt.marka===m?' selected':'')+'>'+esc(markaAd(m))+'</option>').join('')+'</select></div>';
-  var kesinlesenler=(WORK.karneler||[]).filter(k=>k.durum==='kesinlesen'&&(!effMarka||k.marka===effMarka));
+  var kesinlesenler=(WORK.karneler||[]).filter(k=>k.durum==='kesinlesen'&&(!effMarka||markaAyni(k.marka,effMarka)));
   var danListe=[...new Set(kesinlesenler.map(k=>k.danisman))].sort((a,b)=>a.localeCompare(b,'tr'));
   var danSelHtml='<div class="fld"><label>Danışman (opsiyonel — boşsa marka ortalaması)</label>'
     +'<select id="kdDan"><option value="">— Marka Ortalaması —</option>'
@@ -3419,7 +3598,7 @@ function karneDashboardHtmlKlasik(opts){
 
   var filtered=(WORK.karneler||[]).filter(function(k){
     if(k.durum!=='kesinlesen')return false;
-    if(effMarka&&k.marka!==effMarka)return false;
+    if(effMarka&&!markaAyni(k.marka,effMarka))return false;
     if(karneDashFlt.danisman&&k.danisman!==karneDashFlt.danisman)return false;
     return true;
   });
@@ -3514,7 +3693,7 @@ function karneExportHtml(){
 }
 function karneExportRows(){
   var list=(WORK.karneler||[]).filter(function(k){
-    if(karneAdminFlt.marka&&k.marka!==karneAdminFlt.marka)return false;
+    if(karneAdminFlt.marka&&!markaAyni(k.marka,karneAdminFlt.marka))return false;
     if(karneAdminFlt.ay&&k.ay!==+karneAdminFlt.ay)return false;
     if(karneAdminFlt.durum&&k.durum!==karneAdminFlt.durum)return false;
     return true;
@@ -3707,6 +3886,7 @@ function bindKarneDynamic(){
   var kkK=document.getElementById('kkKlasik'); if(kkK)kkK.onclick=function(e){e.preventDefault();karnePerfKlasik=true;render();};
   var kkY=document.getElementById('kkYeniGorunum'); if(kkY)kkY.onclick=function(e){e.preventDefault();karnePerfKlasik=false;render();};
   var kexp=document.getElementById('kExportCsv'); if(kexp)kexp.onclick=karneExportCsvIndir;
+  var tdP=document.getElementById('tdPng'); if(tdP)tdP.onclick=tdPngIndir;
   bindKarneDnd();
   bindTebligDynamic();
 }
