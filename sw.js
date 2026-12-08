@@ -1,4 +1,4 @@
-const CACHE = 'satis-panosu-v17';
+const CACHE = 'satis-panosu-v18';
 const ASSETS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './logo.png'];
 
 self.addEventListener('install', (e) => {

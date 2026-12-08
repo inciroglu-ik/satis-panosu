@@ -3311,45 +3311,164 @@ function tdPencere(bugun){
   var m2=ay(2),m1=ay(1),m0=ay(0);
   return [Object.assign({tur:'teblig'},m2),Object.assign({tur:'karne'},m2),Object.assign({tur:'teblig'},m1),Object.assign({tur:'teblig'},m0)];
 }
-function tdHucre(marka,roster,s){
+/* --- HAFTALIK KADRO (08.12.2026, kullanıcı: "Peugeot hiçbir zaman aynı anda 5 danışman olmadı") ---
+   Beklenen danışmanlar, İK'nın her hafta yüklediği İK Pano paketindeki (satisVeri/ikPano → satis_kadro) haftalık çalışan
+   listelerinden gelir: hedef tebliğde AYIN İLK HAFTASININ listesi, karnede AYIN SON HAFTASININ listesi (listede o haftanın
+   sonunda çalışan satış danışmanları). Kişinin MARKASI panonun kendi kurallarıyla bulunur (Kolay İK departmanı Copilot'tan
+   farklı olabilir): roster marka istisnası (rmk) → o aya kadarki son Copilot satırının markası (FİLO istisnası, BORUSAN-NEXT
+   taşıması uygulanmış) → yoksa departman. Listede hiç bulunamayan liste kişisi (ad yazımı farklı) eski kurala düşer. */
+function tdAnahtar(s){
+  return String(s||'').replace(/[İIıiÇçĞğÖöŞşÜü]/g,function(c){return {'İ':'i','I':'i','ı':'i','i':'i','Ç':'c','ç':'c','Ğ':'g','ğ':'g','Ö':'o','ö':'o','Ş':'s','ş':'s','Ü':'u','ü':'u'}[c];})
+    .toLowerCase().replace(/[^a-z0-9 ]/g,' ').trim().replace(/\s+/g,' ');
+}
+function tdKisaAnahtar(s){var p=tdAnahtar(s).split(' ');return p.length>1?p[0]+' '+p[p.length-1]:p[0]||'';}
+function tdBaslikAd(s){return String(s||'').toLocaleLowerCase('tr-TR').split(' ').map(function(w){return w?w.charAt(0).toLocaleUpperCase('tr-TR')+w.slice(1):w;}).join(' ');}
+function kadroHazirla(k){
+  if(!k||!Array.isArray(k.haftalar))return null;
+  var iso=/^\d{4}-\d{2}-\d{2}$/;
+  var H=k.haftalar.filter(function(h){return h&&iso.test(h.bas)&&iso.test(h.bit)&&Array.isArray(h.k);}).map(function(h){
+    return {bas:h.bas,bit:h.bit,k:h.k.filter(function(x){return Array.isArray(x)&&typeof x[0]==='string'&&x[0].trim();})
+      .map(function(x){return {ad:String(x[0]).slice(0,120),dep:String(x[1]||'').slice(0,60)};})};
+  }).sort(function(a,b){return a.bit<b.bit?-1:a.bit>b.bit?1:(a.bas<b.bas?-1:1);});
+  if(!H.length)return null;
+  return {haftalar:H,son:H[H.length-1]};
+}
+window.onIkKadro=function(k){ VERI.ikKadro=kadroHazirla(k); if(SES&&TAB==='karne')render(); };
+function tdIsoGun(d){return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);}
+function tdGunAy(iso){var p=iso.split('-');return p[2]+'.'+p[1]+'.'+p[0];}
+function tdHafta(s){
+  var K=VERI.ikKadro; if(!K)return null;
+  var ref=tdIsoGun(s.tur==='karne'?new Date(s.yil,s.ay,0):new Date(s.yil,s.ay-1,1));
+  var ic=K.haftalar.filter(function(h){return h.bas<=ref&&ref<=h.bit;});
+  if(ic.length)return {h:ic[0],ref:ref};
+  var sonra=K.haftalar.filter(function(h){return h.bit>=ref;});
+  if(sonra.length)return {h:sonra[0],ref:ref};
+  return {h:K.son,ref:ref,eski:true};
+}
+/* Paneldeki ad yazımları (Copilot, karne/tebliğ kayıtları, danışman bilgisi, elle eklenenler) → Kolay İK adıyla eşleşme.
+   Kişi YAZIMDAN BAĞIMSIZ anahtarla (tdAnahtar) tutulur: aynı kişi panoda iki yazımla geçse de tek kişi sayılır. */
+function tdAdDizini(){
+  var tam={}, kisa={}, soy={}, fx={};
+  var ekle=function(d){ if(!d||typeof d!=='string')return; var a=tdAnahtar(d); if(!a)return;
+    var L=tam[a]||(tam[a]=[]); if(L.indexOf(d)<0)L.push(d);
+    (kisa[tdKisaAnahtar(d)]=kisa[tdKisaAnahtar(d)]||{})[a]=1;
+    var p=a.split(' '); if(p.length>1)(soy[p[p.length-1]]=soy[p[p.length-1]]||{})[a]=1; };
+  (WORK.facts||[]).forEach(function(f){ ekle(f.danisman); var a=tdAnahtar(f.danisman); if(a)(fx[a]=fx[a]||[]).push({t:f.yil*100+f.ay,m:f.marka}); });
+  (WORK.karneler||[]).forEach(function(x){ekle(x.danisman);});
+  (WORK.tebligler||[]).forEach(function(x){ekle(x.danisman);});
+  Object.keys((VERI&&VERI.danismanBilgi)||{}).forEach(ekle);
+  (WORK.eskiCalisanlar||[]).forEach(function(e){ekle(e.danisman);});
+  (WORK.manuelDanismanlar||[]).forEach(function(e){ekle(e.danisman);});
+  /* Aynı kişinin panoda iki yazımı ("Ad Soyad" ve "Ad İkinciad Soyad": ilk ad + soyad aynı) tek kişidir. Grupta tek bir kısa
+     ve tek bir uzun yazım varsa birleştirilir; iki farklı uzun yazım varsa (iki ayrı kişi olabilir) birleştirilmez. */
+  var kokM={};
+  Object.keys(kisa).forEach(function(k){ var L=Object.keys(kisa[k]); if(L.length!==2||L.indexOf(k)<0)return; kokM[L[0]===k?L[1]:L[0]]=k; });
+  var kok=function(a){return kokM[a]||a;};
+  var gAd={}, gFx={};
+  Object.keys(tam).forEach(function(a){ var c=kok(a); gAd[c]=(gAd[c]||[]).concat(tam[a]); gFx[c]=(gFx[c]||[]).concat(fx[a]||[]); });
+  /* önce tam ad; yoksa ilk ad + soyad; yoksa aynı soyad + isimlerden biri ortak (ikinci adlı yazım: "Ad1 Ad2 Soyad" ↔ "Ad2 Soyad").
+     Her adımda YALNIZ tek bir panel kişisine denk geliyorsa eşleşir — iki kişi aynı anahtara düşerse eşleştirme yapılmaz. */
+  var tek=function(o){ if(!o)return null; var S={}; Object.keys(o).forEach(function(a){S[kok(a)]=1;}); var L=Object.keys(S); return L.length===1?L[0]:null; };
+  var bul=function(ad){
+    var a=tdAnahtar(ad); if(!a)return null; if(tam[a])return kok(a);
+    var r=tek(kisa[tdKisaAnahtar(ad)]); if(r)return r;
+    var p=a.split(' '); if(p.length<2)return null;
+    var ad1=p.slice(0,-1), aday={};
+    Object.keys(soy[p[p.length-1]]||{}).forEach(function(k){ var q=k.split(' ').slice(0,-1); if(q.some(function(w){return ad1.indexOf(w)>=0;}))aday[k]=1; });
+    return tek(aday);
+  };
+  /* haftalık listelerin herhangi birinde eşleşen panel kişileri (bu kümede olmayan liste kişisine eski kural uygulanır) */
+  var eslesen=null;
+  return {bul:bul, kok:function(d){return kok(tdAnahtar(d));}, adlar:function(c){return gAd[c]||[];}, facts:function(c){return gFx[c]||[];},
+    eslesti:function(d){
+      if(!eslesen){ eslesen={}; ((VERI.ikKadro&&VERI.ikKadro.haftalar)||[]).forEach(function(h){h.k.forEach(function(x){var c=bul(x.ad); if(c)eslesen[c]=1;});}); }
+      return !!eslesen[kok(tdAnahtar(d))];
+    }};
+}
+/* marka/departman karşılaştırma anahtarı: "FİLO"daki büyük İ toLowerCase'te "i̇" olur (markaNorm bunu ayırmaz) */
+function tdMk(s){return tdAnahtar(s).replace(/[^a-z0-9]/g,'');}
+function tdFiloMu(m){return tdMk(m)==='filo';}
+/* Kolay İK departmanı → panodaki marka (yoksa null). FİLO departmanındaki "fm" işaretli danışman eski markasında sayılır. */
+function tdDeptMarka(adlar,dep){
+  var dn=tdMk(dep); if(!dn)return null;
+  if(dn==='filo'){ var fm=null; (adlar||[]).some(function(d){fm=filoMarkaIstisnasi(d);return !!fm;}); return fm||DIM.markalar.find(tdFiloMu)||'FİLO'; }
+  var hedef=({jaecoo:'oj',omoda:'oj',omodajaecoo:'oj'})[dn]||dn;
+  return DIM.markalar.find(function(m){return tdMk(m)===hedef||markaAyni(m,dep);})||null;
+}
+/* Kişinin o aydaki markası: roster marka istisnası → o ayın Copilot satırı → Kolay İK departmanı → o aya kadarki son Copilot satırı */
+function tdMarkaO(a,dep,s,dizin){
+  var adlar=a?dizin.adlar(a):[], sinir=s.yil*100+s.ay, son=null, buAy=null, i, r;
+  for(i=0;i<adlar.length;i++){ r=rosterMarkaIstisnasi(adlar[i]); if(r)return r; }
+  if(a)dizin.facts(a).forEach(function(f){ if(f.t>sinir)return; if(f.t===sinir&&!buAy)buAy=f.m; if(!son||f.t>son.t)son=f; });
+  if(buAy)return buAy;
+  return tdDeptMarka(adlar,dep)||(son&&son.m)||dep;
+}
+function tdHucre(marka,roster,s,dizin){
   var bas=new Date(s.yil,s.ay-1,1), son=new Date(s.yil,s.ay,0);
-  var beklenen=roster.filter(function(d){
+  var eskiKural=function(d){
     var g=tdTarih(danBilgi(d).g); if(g&&g>son)return false;
     var gd=danGirisDurum(d); if(gd.eski){var c=tdTarih(gd.cikis); if(!c||c<bas)return false;}
     return true;
-  });
+  };
+  dizin=dizin||tdAdDizini();
+  var bek={}, sira=[], koy=function(k,ad){ if(!k||bek[k])return; bek[k]=ad; sira.push(k); };
+  var hk=tdHafta(s);
+  if(hk){
+    var yabanci=[], yAd={};
+    hk.h.k.forEach(function(x){
+      var a=dizin.bul(x.ad); if(!markaAyni(tdMarkaO(a,x.dep,s,dizin),marka))return;
+      if(a)koy(a,dizin.adlar(a)[0]);
+      else { var k=tdAnahtar(x.ad); if(k&&!yAd[k]){yAd[k]=tdBaslikAd(x.ad); yabanci.push(k);} }
+    });
+    /* panodaki liste kişisi haftalık listelerin HİÇBİRİNDE eşleşmediyse (adı çok farklı yazılmış ya da unvanı Kolay İK'da
+       "satış danışmanı" değil) eski kural uygulanır; aynı markada eşleşmeyen bir Kolay İK adı varsa büyük olasılıkla aynı
+       kişidir → iki kez sayılmaz (panodaki ad kalır, kayıtlar bu adla tutulur). */
+    roster.forEach(function(d){ var k=dizin.kok(d); if(!k||bek[k]||dizin.eslesti(d)||!eskiKural(d))return; koy(k,d); if(yabanci.length)yabanci.shift(); });
+    yabanci.forEach(function(k){koy(k,yAd[k]);});
+  } else roster.filter(eskiKural).forEach(function(d){koy(dizin.kok(d),d);});
+  roster.forEach(function(d){var k=dizin.kok(d); if(bek[k])bek[k]=d;}); /* görünen ad: panodaki liste yazımı */
   var kayit={}, taslak=0, itiraz=0;
   (s.tur==='karne'?(WORK.karneler||[]):(WORK.tebligler||[])).forEach(function(x){
-    if(+x.yil!==s.yil||+x.ay!==s.ay||!x.danisman||!markaAyni(x.marka,marka)||kayit[x.danisman])return;
-    kayit[x.danisman]=x;
+    if(+x.yil!==s.yil||+x.ay!==s.ay||!x.danisman||!markaAyni(x.marka,marka))return;
+    var k=dizin.kok(x.danisman); if(!k||kayit[k])return; kayit[k]=x;
   });
-  Object.keys(kayit).forEach(function(d){var x=kayit[d];
+  /* Haftalık liste varsa payda = o haftanın listesi (aynı anda çalışan kişi sayısı; kullanıcı: "Peugeot hiçbir zaman aynı anda
+     5 danışman olmadı"). Listede olmayan biri için girilmiş kayıt paydayı büyütmez, "ek kayıt" olarak ayrıca yazılır
+     (ay içinde giriş/çıkış). Liste yoksa eski davranış: beklenen ∪ kayıtlar. */
+  var ekK=hk?Object.keys(kayit).filter(function(k){return !bek[k];}):[];
+  var say=Object.keys(kayit).filter(function(k){return ekK.indexOf(k)<0;});
+  say.forEach(function(k){var x=kayit[k];
     if(s.tur==='karne'?x.durum!=='kesinlesen':!x.ciktiTarihi)taslak++;
     if(s.tur==='teblig'&&x.redMi)itiraz++;
   });
-  var tum=new Set(beklenen.concat(Object.keys(kayit)));
-  var girilen=Object.keys(kayit).length, toplam=tum.size;
-  var eksik=beklenen.filter(function(d){return !kayit[d];});
+  var tum=new Set(sira.concat(say));
+  var girilen=say.length, toplam=tum.size;
+  var eksik=sira.filter(function(k){return !kayit[k];}).map(function(k){return bek[k];});
+  var ek=ekK.map(function(k){return kayit[k].danisman;});
   var durum=!toplam?'bos':(girilen>=toplam?'tam':(girilen?'kismi':'yok'));
-  return {girilen:girilen,toplam:toplam,eksik:eksik,taslak:taslak,itiraz:itiraz,durum:durum};
+  return {girilen:girilen,toplam:toplam,eksik:eksik,ek:ek,taslak:taslak,itiraz:itiraz,durum:durum};
 }
 function tdVeri(bugun){
-  var sut=tdPencere(bugun), satirlar=[];
+  var sut=tdPencere(bugun), satirlar=[], dizin=tdAdDizini();
   DIM.markalar.forEach(function(m){
-    var roster=karneRoster(m), h=sut.map(function(s){return tdHucre(m,roster,s);});
+    if(tdFiloMu(m))return; /* 08.12: FİLO bu tabloda gösterilmez (kullanıcı isteği) */
+    var roster=karneRoster(m), h=sut.map(function(s){return tdHucre(m,roster,s,dizin);});
     if(h.every(function(x){return x.durum==='bos';}))return;
     satirlar.push({marka:m,ad:markaAd(m),h:h});
   });
   var ozet=sut.map(function(s,i){return {tam:satirlar.filter(function(r){return r.h[i].durum==='tam';}).length,
     say:satirlar.filter(function(r){return r.h[i].durum!=='bos';}).length};});
-  return {sut:sut,satirlar:satirlar,ozet:ozet,tarih:bugun||new Date()};
+  var kaynak=null;
+  if(VERI.ikKadro){ kaynak={son:VERI.ikKadro.son.bit, hafta:sut.map(function(s){var hk=tdHafta(s);return hk?{bas:hk.h.bas,bit:hk.h.bit,eski:!!hk.eski}:null;})}; }
+  return {sut:sut,satirlar:satirlar,ozet:ozet,tarih:bugun||new Date(),kaynak:kaynak};
 }
 var TD_ETIKET={tam:'Tamam',kismi:'Eksik',yok:'Girilmedi',bos:'—'};
-function tdAlt(x){
-  if(x.durum==='bos')return 'beklenen yok';
-  var t=x.girilen+'/'+x.toplam+' danışman';
+function tdAlt(x,kisa){
+  var ek=(x.ek&&x.ek.length)?' · +'+x.ek.length+(kisa?' ek':' ek kayıt'):'';
+  if(x.durum==='bos')return 'beklenen yok'+ek;
+  var t=x.girilen+'/'+x.toplam+(kisa?'':' danışman');
   if(x.taslak)t+=' · '+x.taslak+' taslak';
-  return t;
+  return t+ek;
 }
 function teslimDurumKarti(){
   var V=tdVeri(); if(!V.satirlar.length)return '';
@@ -3365,13 +3484,18 @@ function teslimDurumKarti(){
         +(x.durum==='bos'?'Bu ay beklenen danışman yok.':'Girilen: '+x.girilen+' / '+x.toplam+' danışman'
         +(x.taslak?'<br>'+(s.tur==='karne'?'Kesinleşmemiş (taslak): ':'Çıktısı alınmamış (taslak): ')+x.taslak:'')
         +(x.itiraz?'<br>Tebliğ alınmadı / itiraz: '+x.itiraz:'')
-        +(x.eksik.length?'<br>Eksik: '+x.eksik.map(esc).join(', '):''));
+        +(x.eksik.length?'<br>Eksik: '+x.eksik.map(esc).join(', '):''))
+        +(x.ek&&x.ek.length?'<br>Listede olmayan ama girilmiş (ay içinde giriş/çıkış; paydaya katılmaz): '+x.ek.map(esc).join(', '):'')
+        +(V.kaynak&&V.kaynak.hafta[i]?'<br><i>Beklenen kaynağı: '+tdGunAy(V.kaynak.hafta[i].bas).slice(0,5)+'–'+tdGunAy(V.kaynak.hafta[i].bit)+' haftalık çalışan listesi'+(V.kaynak.hafta[i].eski?' (o haftanın listesi henüz yok, en son liste)':'')+'</i>':'');
       return '<td class="td-h td-'+x.durum+'" data-tip="'+esc(tip)+'"><span class="td-rozet">'+TD_ETIKET[x.durum]+'</span><small>'+esc(tdAlt(x))+'</small></td>';
     }).join('')+'</tr>';
   }).join('');
   var foot='<tr><td class="td-mk">Tamamlayan marka</td>'+V.ozet.map(function(o){return '<td><b>'+o.tam+'</b> / '+o.say+'</td>';}).join('')+'</tr>';
   return '<div class="card td-kart"><div class="td-ust"><div><h3>Marka Bazında Teslim Durumu</h3>'
-    +'<div class="csub">Hangi marka hangi ayın hedef tebliğini ve karnesini girdi? Hücrede girilen / beklenen danışman sayısı yazar; üzerine gelince eksik danışmanları görürsünüz. Taslak kayıtlar girilmiş sayılır, ayrıca belirtilir.</div></div>'
+    +'<div class="csub">Hangi marka hangi ayın hedef tebliğini ve karnesini girdi? Hücrede girilen / beklenen danışman sayısı yazar; üzerine gelince eksik danışmanları görürsünüz. Taslak kayıtlar girilmiş sayılır, ayrıca belirtilir.</div>'
+    +'<div class="csub td-kaynak">'+(V.kaynak
+      ?'Beklenen danışmanlar haftalık çalışan listelerinden gelir: hedef tebliğde ayın ilk haftası, karnede ayın son haftası (payda = o hafta çalışan danışman sayısı). O haftanın listesinde olmayan biri için girilen kayıt paydaya katılmaz, “+N ek kayıt” olarak yazılır. Son liste: '+esc(tdGunAy(V.kaynak.son))+'.'
+      :'⚠ Haftalık çalışan listesi henüz yüklenmedi; beklenen sayılar panodaki danışman listesinden tahmin ediliyor (ay içi giriş-çıkışlar fazla sayılabilir). İK Pano paketini yükleyince düzelir.')+'</div></div>'
     +'<button class="btn gold" id="tdPng" type="button">⭳ Görsel olarak indir</button></div>'
     +'<div class="tablewrap"><table class="td-tablo"><thead><tr>'+th1+'</tr><tr>'+th2+'</tr></thead><tbody>'+rows+'</tbody><tfoot>'+foot+'</tfoot></table></div>'
     +'<div class="karne-legend"><span><span class="td-nokta td-tam"></span> Tamam: herkes girildi</span><span><span class="td-nokta td-kismi"></span> Eksik: bir kısmı girildi</span><span><span class="td-nokta td-yok"></span> Girilmedi: hiç kayıt yok</span></div>'
@@ -3418,7 +3542,7 @@ function tdPngIndir(){
         rr(px,py,pw,ph,9); c.fillStyle=R[0]; c.fill();
         c.beginPath(); c.arc(px+16,py+ph/2,5,0,Math.PI*2); c.fillStyle=R[2]; c.fill();
         c.textAlign='left'; c.fillStyle=R[1]; c.font='700 13px '+SANS; c.fillText(TD_ETIKET[x.durum],px+29,py+ph/2-2);
-        c.font='400 11px '+SANS; c.fillText(tdAlt(x),px+29,py+ph/2+13);
+        c.font='400 11px '+SANS; var alt=tdAlt(x); if(c.measureText(alt).width>pw-36)alt=tdAlt(x,true); c.fillText(alt,px+29,py+ph/2+13);
       });
       y+=rowH;
     });
@@ -3432,8 +3556,10 @@ function tdPngIndir(){
       c.beginPath(); c.arc(lx+6,y-4,5,0,Math.PI*2); c.fillStyle=RENK[l[0]][2]; c.fill();
       c.textAlign='left'; c.fillStyle='#465467'; c.font='500 12px '+SANS; c.fillText(l[1],lx+18,y); lx+=c.measureText(l[1]).width+48;});
     c.fillStyle='#7b8796'; c.font='400 11px '+SANS;
-    c.fillText('Beklenen: o ay markanın listesinde olan satış danışmanları (ay sonundan sonra işe girenler ve önceden ayrılanlar hariç). Taslak kayıtlar girilmiş sayılır.',x0,y+26);
-    c.fillText('Kaynak: Satış Panosu canlı kayıtları (hedef tebliğ formları ve aylık karneler).',x0,y+44);
+    c.fillText(V.kaynak
+      ?'Beklenen: haftalık çalışan listesindeki satış danışmanları (hedef tebliğde ayın ilk haftası, karnede ayın son haftası). Listede olmayan kişinin kaydı “+N ek” yazılır. Taslaklar girilmiş sayılır.'
+      :'Beklenen: o ay markanın listesinde olan satış danışmanları (ay sonundan sonra işe girenler ve önceden ayrılanlar hariç). Taslak kayıtlar girilmiş sayılır.',x0,y+26);
+    c.fillText('Kaynak: Satış Panosu canlı kayıtları (hedef tebliğ formları ve aylık karneler)'+(V.kaynak?' · haftalık çalışan listesi, son liste '+tdGunAy(V.kaynak.son):'')+'.',x0,y+44);
     cv.toBlob(function(b){
       if(!b){toast('Görsel oluşturulamadı.');return;}
       var a=document.createElement('a'); a.href=URL.createObjectURL(b);
@@ -4793,6 +4919,13 @@ if('serviceWorker' in navigator){window.addEventListener('load',function(){navig
     if (rol !== "mudur") onSnapshot(doc(db, "satisVeri", "danismanDetay"), (snap) => {
       if (snap.exists() && typeof window.onDanismanDetay === "function") window.onDanismanDetay(snap.data().veri);
     }, (err) => console.warn("Danışman ayrıntısı okunamadı:", err));
+    /* Haftalık satış danışmanı kadrosu: İK Dashboard'a her hafta yüklenen İK Pano paketinin "satis_kadro" alanı
+       (Kolay İK çalışan listeleri). Yalnız İK ve direktör okur; teslim durumu kartında "beklenen" sayısını verir. */
+    if (rol !== "mudur") onSnapshot(doc(db, "satisVeri", "ikPano"), (snap) => {
+      let kadro = null;
+      try { const j = snap.exists() ? snap.data().json : null; if (typeof j === "string" && j.indexOf('"satis_kadro"') >= 0) kadro = (JSON.parse(j) || {}).satis_kadro || null; } catch (e) { console.warn("Haftalık kadro çözümlenemedi:", e); }
+      if (typeof window.onIkKadro === "function") window.onIkKadro(kadro);
+    }, (err) => console.warn("Haftalık kadro okunamadı:", err));
     // Kayıt kimliği her zaman belgenin gerçek kimliğidir (içerikteki "id" alanına güvenilmez)
     onSnapshot(karnelerCol, (snap) => {
       const list = snap.docs.map((d) => Object.assign({}, d.data(), { id: d.id }));
